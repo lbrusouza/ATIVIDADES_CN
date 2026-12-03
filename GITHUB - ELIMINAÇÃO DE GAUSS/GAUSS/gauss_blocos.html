@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Gauss em blocos – matriz de matrizes</title>
+<style>
+:root{--bg:#f7f7f5;--fg:#1d1d1f;--card:#fff;--mut:#6b6b70;--bd:#d9d9d4;--ac:#2e5bff;
+box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#16171a;--fg:#ececee;--card:#202227;--mut:#9a9aa3;--bd:#3a3c44;--ac:#7c97ff}}
+:root[data-theme="dark"]{--bg:#16171a;--fg:#ececee;--card:#202227;--mut:#9a9aa3;--bd:#3a3c44;--ac:#7c97ff}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif;padding:14px}
+h1{font-size:18px;margin:0 0 10px}
+.bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:12px}
+button{background:var(--card);color:var(--fg);border:1px solid var(--bd);border-radius:8px;padding:7px 13px;font:inherit;cursor:pointer}
+button.p{background:var(--ac);color:#fff;border-color:var(--ac)}
+input[type=number],.m input{background:var(--card);color:var(--fg);border:1px solid var(--bd);border-radius:6px;padding:4px;font:inherit}
+.bar input[type=number]{width:52px}
+.grid{display:grid;grid-template-columns:1.25fr 1fr;gap:14px}
+@media(max-width:860px){.grid{grid-template-columns:1fr}}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:10px;min-width:0}
+.minis{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:8px;touch-action:none}
+.mc{border:1px solid var(--bd);border-radius:10px;padding:6px;min-width:0}
+.mc canvas{width:100%;height:200px;display:block;cursor:grab}
+.cap{color:var(--mut);font-size:12.5px}
+.mw{overflow-x:auto}
+table{border-collapse:collapse;margin:4px auto}
+td{padding:1px 3px;text-align:center;font-variant-numeric:tabular-nums;min-width:36px;font-size:12.5px}
+.mc td{font-size:12px}
+td.sep{border-left:2px solid var(--fg)}
+td.hl{background:color-mix(in srgb,#f2a541 26%,transparent)}
+td.bs{border-left:1px solid var(--mut)}
+tr.bt td{border-top:1px solid var(--mut)}
+tr.piv td{background:color-mix(in srgb,var(--ac) 14%,transparent)}
+tr.tgt td{background:color-mix(in srgb,#f2a541 26%,transparent)}
+td.c{width:5px;min-width:5px;padding:0}
+.m input{width:40px;text-align:center;font-size:12px}
+#st{min-height:110px;margin-top:6px}
+.ok{font-weight:600}
+summary{cursor:pointer;color:var(--mut);margin-top:6px}
+</style></head><body>
+<h1>Gauss em blocos: matriz de matrizes, resolvida geometricamente</h1>
+<div class="bar">
+ <label>Blocos N×N <input type="number" id="n" min="2" max="3" value="3"></label>
+ <button id="rnd">Aleatória</button>
+ <button class="p" id="play">▶ Play</button><button id="stp">Passo ▸</button><button id="rst">Reiniciar</button><button id="skip">⏭ Pular construção</button>
+ <label>Velocidade <input type="range" id="sp" min="0.3" max="4" step="0.1" value="1.5"></label>
+</div>
+<div class="grid">
+ <div class="card"><div class="minis" id="minis"></div>
+ <div class="cap" style="margin-top:6px">Primeiro cada bloco é construído do zero (planos nascendo); depois cada cartão é um sistema 3×3 sendo resolvido. Arraste para girar.</div></div>
+ <div class="card"><div class="mw"><table id="mx"></table></div><div id="st"></div>
+ <details><summary>Editar matriz (cada bloco é 3×3; última coluna = b)</summary><div class="mw"><table class="m" id="inp"></table></div></details></div>
+</div>
+<script>
+const K=3,COL=['#e4572e','#2e86ab','#3bb273'];
+const $=id=>document.getElementById(id);
+const clone=M=>M.map(r=>r.slice());
+const z=v=>Math.abs(v)<1e-9?0:v;
+const fmt=v=>String(+z(v).toFixed(2));
+const blk=(F,a,b)=>Array.from({length:K},(_,r)=>Array.from({length:K},(_,c)=>F[a*K+r][b*K+c]));
+let N=3,F0,macros,mi=0,minis=[],hold=0,playing=false,last=0,yaw=.8,pit=.5,ok=false;
+function solve(M){M=clone(M);const k=M.length;
+ for(let c=0;c<k;c++){let p=c;for(let r=c+1;r<k;r++)if(Math.abs(M[r][c])>Math.abs(M[p][c]))p=r;
+  if(Math.abs(M[p][c])<1e-9)return null;[M[c],M[p]]=[M[p],M[c]];
+  for(let r=0;r<k;r++)if(r!==c){const m=M[r][c]/M[c][c];for(let j=c;j<=k;j++)M[r][j]-=m*M[c][j]}}
+ return M.map((r,i)=>r[k]/r[i])}
+function plan(M0){const n=M0.length,M=clone(M0),S=[];
+ for(let k=0;k<n;k++){
+  if(Math.abs(M[k][k])<1e-9){let r=-1;for(let i=k+1;i<n;i++)if(Math.abs(M[i][k])>1e-9){r=i;break}
+   if(r<0)continue;S.push({ty:'sw',a:k,b:r});[M[k],M[r]]=[M[r],M[k]]}
+  for(let i=k+1;i<n;i++){if(Math.abs(M[i][k])<1e-12)continue;const m=M[i][k]/M[k][k];
+   S.push({ty:'el',i,k,m});for(let j=0;j<=n;j++)M[i][j]-=m*M[k][j]}}
+ for(let k=n-1;k>=0;k--){if(Math.abs(M[k][k])<1e-9)continue;
+  const f=M[k][k];if(Math.abs(f-1)>1e-12){S.push({ty:'sc',k,f});for(let j=0;j<=n;j++)M[k][j]/=f}
+  for(let i=k-1;i>=0;i--){if(Math.abs(M[i][k])<1e-12)continue;const m=M[i][k];S.push({ty:'el',i,k,m});for(let j=0;j<=n;j++)M[i][j]-=m*M[k][j]}}
+ return S}
+// ---------- macro-passos (nível superior)
+function buildMacros(F0){const Fs=clone(F0),Nk=N*K,out=[],xs=[];
+ for(let kk=0;kk<N;kk++)for(let i=kk+1;i<N;i++){
+  const A=blk(Fs,kk,kk),Ai=blk(Fs,i,kk),AT=A[0].map((_,c)=>A.map(r=>r[c])),tasks=[],Mu=[];
+  for(let r=0;r<K;r++){const y=solve(AT.map((row,a)=>[...row,Ai[r][a]]));if(!y)return null;tasks.push({A:AT,rhs:Ai[r]});Mu.push(y)}
+  const m={ty:'m',i,kk,tasks,pre:clone(Fs),xs:xs.slice()};
+  for(let a=0;a<K;a++)for(let c=0;c<K;c++)for(let j=0;j<=Nk;j++)Fs[i*K+a][j]-=Mu[a][c]*Fs[kk*K+c][j];
+  for(const r of Fs)for(let j=0;j<=Nk;j++)r[j]=z(r[j]);
+  out.push(m)}
+ for(let kk=N-1;kk>=0;kk--){const A=blk(Fs,kk,kk),rhs=[];
+  for(let a=0;a<K;a++){let s=Fs[kk*K+a][Nk];for(let j=kk+1;j<N;j++)for(let c=0;c<K;c++)s-=Fs[kk*K+a][j*K+c]*xs[j][c];rhs.push(s)}
+  const x=solve(A.map((r,a)=>[...r,rhs[a]]));if(!x)return null;
+  out.push({ty:'b',kk,tasks:[{A,rhs}],pre:clone(Fs),xs:xs.slice()});xs[kk]=x}
+ out.final={F:Fs,xs};return out}
+// ---------- mini solver
+function mk(A,rhs,title,host){const M=A.map((r,i)=>[...r,rhs[i]]),s={M,work:clone(M),steps:plan(M),idx:0,t:0,sol:solve(M)};
+ s.R=s.sol?Math.min(15,Math.max(3,Math.ceil(Math.max(...s.sol.map(Math.abs))*1.4))):5;
+ const d=document.createElement('div');d.className='mc';d.innerHTML=`<div class="cap"><b>${title}</b></div><canvas></canvas><table></table><div class="cap"></div>`;
+ host.appendChild(d);s.cv=d.querySelector('canvas');s.tb=d.querySelector('table');s.op=d.lastChild;return s}
+const done=s=>s.idx>=s.steps.length;
+function cur(s){const D=clone(s.work),st=s.steps[s.idx];if(!st)return D;const e=s.t*s.t*(3-2*s.t);
+ if(st.ty==='el')for(let j=0;j<=K;j++)D[st.i][j]=s.work[st.i][j]-e*st.m*s.work[st.k][j];
+ else if(st.ty==='sc')for(let j=0;j<=K;j++)D[st.k][j]=s.work[st.k][j]*(1+e*(1/st.f-1));
+ else for(let j=0;j<=K;j++){D[st.a][j]=s.work[st.a][j]+e*(s.work[st.b][j]-s.work[st.a][j]);D[st.b][j]=s.work[st.b][j]+e*(s.work[st.a][j]-s.work[st.b][j])}
+ return D}
+function fin(s){const st=s.steps[s.idx],w=s.work;if(!st)return;
+ if(st.ty==='el')for(let j=0;j<=K;j++)w[st.i][j]-=st.m*w[st.k][j];
+ else if(st.ty==='sc')for(let j=0;j<=K;j++)w[st.k][j]/=st.f;else[w[st.a],w[st.b]]=[w[st.b],w[st.a]];
+ s.idx++;s.t=0}
+// ---------- desenho 3D
+function css(v){return getComputedStyle(document.documentElement).getPropertyValue(v).trim()}
+function P(p,W,H,R){const cy=Math.cos(yaw),sy=Math.sin(yaw),cp=Math.cos(pit),sp=Math.sin(pit),s=Math.min(W,H)/(2.7*R);
+ const x1=p[0]*cy-p[1]*sy,y1=p[0]*sy+p[1]*cy;return[W/2+x1*s,H/2-(p[2]*cp-y1*sp)*s,y1*cp+p[2]*sp]}
+function poly(a,b,c,d,R){const nv=[a,b,c],pts=[];
+ for(let j=0;j<3;j++){if(Math.abs(nv[j])<1e-9)continue;const o=[0,1,2].filter(q=>q!==j);
+  for(const u of[-R,R])for(const v of[-R,R]){const p=[0,0,0];p[o[0]]=u;p[o[1]]=v;p[j]=(d-nv[o[0]]*u-nv[o[1]]*v)/nv[j];if(Math.abs(p[j])<=R+1e-9)pts.push(p)}}
+ if(pts.length<3)return[];const g=[0,1,2].map(i=>pts.reduce((s,p)=>s+p[i],0)/pts.length);
+ const nn=Math.hypot(a,b,c),N3=[a/nn,b/nn,c/nn];let u=Math.abs(N3[0])<.9?[1,0,0]:[0,1,0];
+ const dt=u[0]*N3[0]+u[1]*N3[1]+u[2]*N3[2];u=u.map((x,i)=>x-dt*N3[i]);const un=Math.hypot(...u);u=u.map(x=>x/un);
+ const v=[N3[1]*u[2]-N3[2]*u[1],N3[2]*u[0]-N3[0]*u[2],N3[0]*u[1]-N3[1]*u[0]];
+ return pts.map(p=>{const q=p.map((x,i)=>x-g[i]);return[Math.atan2(q[0]*v[0]+q[1]*v[1]+q[2]*v[2],q[0]*u[0]+q[1]*u[1]+q[2]*u[2]),p]}).sort((x,y)=>x[0]-y[0]).map(x=>x[1])}
+function drawMini(s){const cv=s.cv,d=devicePixelRatio||1,W=cv.clientWidth,H=cv.clientHeight,R=s.R;
+ if(cv.width!==Math.round(W*d)){cv.width=W*d;cv.height=H*d}
+ const cx=cv.getContext('2d');cx.setTransform(d,0,0,d,0,0);cx.clearRect(0,0,W,H);
+ const D=cur(s),mut=css('--mut'),bd=css('--bd');
+ const E=[[-R,-R,-R],[R,-R,-R],[R,R,-R],[-R,R,-R],[-R,-R,R],[R,-R,R],[R,R,R],[-R,R,R]];
+ cx.lineWidth=1;cx.strokeStyle=bd;[[0,1],[1,2],[2,3],[3,0],[4,5],[5,6],[6,7],[7,4],[0,4],[1,5],[2,6],[3,7]].forEach(([i,j])=>{const a=P(E[i],W,H,R),b=P(E[j],W,H,R);cx.beginPath();cx.moveTo(a[0],a[1]);cx.lineTo(b[0],b[1]);cx.stroke()});
+ [[[R,0,0],'x'],[[0,R,0],'y'],[[0,0,R],'z']].forEach(([e,l])=>{const o=P([0,0,0],W,H,R),q=P(e,W,H,R);cx.strokeStyle=mut;cx.beginPath();cx.moveTo(o[0],o[1]);cx.lineTo(q[0],q[1]);cx.stroke();cx.fillStyle=mut;cx.fillText(l,q[0]+3,q[1])});
+ const L=D.map((r,i)=>({i,p:poly(r[0],r[1],r[2],r[3],R)})).filter(o=>o.p.length>2);
+ L.forEach(o=>o.d=o.p.reduce((a,p)=>a+P(p,W,H,R)[2],0)/o.p.length);L.sort((a,b)=>b.d-a.d);
+ L.forEach(o=>{const u=s.u?s.u[o.i]:1;if(u<=0)return;let q=o.p.map(p=>P(p,W,H,R));const gx=q.reduce((a,p)=>a+p[0],0)/q.length,gy=q.reduce((a,p)=>a+p[1],0)/q.length;q=q.map(p=>[gx+(p[0]-gx)*u,gy+(p[1]-gy)*u]);cx.beginPath();q.forEach((p,k)=>k?cx.lineTo(p[0],p[1]):cx.moveTo(p[0],p[1]));cx.closePath();
+  cx.globalAlpha=.32*u;cx.fillStyle=COL[o.i];cx.fill();cx.globalAlpha=1;cx.strokeStyle=COL[o.i];cx.lineWidth=2;cx.stroke()});
+ if(s.sol){const q=P(s.sol,W,H,R);cx.fillStyle=css('--fg');cx.beginPath();cx.arc(q[0],q[1],5,0,7);cx.fill()}
+ if(s.vec){const o=P([0,0,0],W,H,R),q=P(s.vec.map(v=>v*s.u[0]),W,H,R);cx.strokeStyle=COL[0];cx.lineWidth=3;cx.beginPath();cx.moveTo(o[0],o[1]);cx.lineTo(q[0],q[1]);cx.stroke();cx.fillStyle=COL[0];cx.beginPath();cx.arc(q[0],q[1],5,0,7);cx.fill()}
+ const st=s.steps[s.idx];let h='';
+ D.forEach((r,i)=>{const c=st&&((st.ty==='el'&&i===st.k)||(st.ty==='sc'&&i===st.k)||(st.ty==='sw'&&i===st.a))?'piv':st&&((st.ty==='el'&&i===st.i)||(st.ty==='sw'&&i===st.b))?'tgt':'';
+  h+=`<tr class="${c}"><td class="c" style="background:${COL[i]}"></td>`+r.map((v,j)=>`<td class="${j===K?'sep':''}">${fmt(v)}</td>`).join('')+'</tr>'});
+ if(s.show)h=s.show.map((r,i)=>`<tr><td class="c" style="background:${COL[i]}"></td>`+r.map(v=>`<td>${s.u[s.vec?0:i]>0.05?fmt(v):'·'}</td>`).join('')+'</tr>').join('');
+ s.tb.innerHTML=h;
+ s.op.textContent=s.msg?s.msg:!st?(s.sol?'resolvido: ('+s.sol.map(fmt).join(', ')+')':'singular'):st.ty==='el'?`L${st.i+1} ← L${st.i+1} − (${fmt(st.m)})·L${st.k+1}`:st.ty==='sc'?`L${st.k+1} ÷ (${fmt(st.f)})`:`L${st.a+1} ↔ L${st.b+1}`}
+// ---------- nível superior
+const sub=['₁','₂','₃'];
+function renderTop(){const fin_=mi>=macros.length,m=macros[mi],F=fin_?macros.final.F:m.pre,Nk=N*K;let h='';
+ F.forEach((r,i)=>{const b=Math.floor(i/K),c=(!fin_&&(m.ty==='m'?(b===m.kk?'piv':b===m.i?'tgt':''):(b===m.kk?'piv':'')));
+  h+=`<tr class="${c} ${i%K===0&&i?'bt':''}">`+r.map((v,j)=>`<td class="${j===Nk?'sep':j%K===0&&j?'bs':''}">${fmt(v)}</td>`).join('')+'</tr>'});
+ $('mx').innerHTML=h;
+ const xs=fin_?macros.final.xs:m.xs,kn=xs.map((x,k)=>x?`x${sub[k]} = (${x.map(fmt).join(', ')})`:null).filter(Boolean);
+ let t;if(fin_)t=`<b>Sistema resolvido</b><br>`;else if(m.ty==='m')t=`<b>Passo ${mi+1}/${macros.length} · eliminação em blocos</b><br>L${sub[m.i]} ← L${sub[m.i]} − M·L${sub[m.kk]}, com M = A${sub[m.i]}${sub[m.kk]}·A${sub[m.kk]}${sub[m.kk]}⁻¹<br><span style="color:var(--mut)">Para obter M sem inverter, resolvemos 3 sistemas 3×3 (à esquerda): A${sub[m.kk]}${sub[m.kk]}ᵀ·y = linha r de A${sub[m.i]}${sub[m.kk]}. Cada solução y é uma linha de M. Depois a linha inteira de blocos é atualizada.</span>`;
+ else t=`<b>Passo ${mi+1}/${macros.length} · substituição retroativa em blocos</b><br>A${sub[m.kk]}${sub[m.kk]}·x${sub[m.kk]} = b${sub[m.kk]} − Σ A·x (blocos já conhecidos)<br><span style="color:var(--mut)">Um sistema 3×3 por bloco da diagonal.</span>`;
+ if(kn.length)t+=`<br><span class="ok">${kn.join(' · ')}</span>`;$('st').innerHTML=t}
+function startMacro(){const host=$('minis');host.innerHTML='';hold=0;const m=macros[mi];
+ minis=m.tasks.map((tk,r)=>mk(tk.A,tk.rhs,m.ty==='m'?`A${sub[m.kk]}${sub[m.kk]}ᵀ·y = linha ${r+1} de A${sub[m.i]}${sub[m.kk]}`:`A${sub[m.kk]}${sub[m.kk]}·x${sub[m.kk]} = b'${sub[m.kk]}`,host));renderTop()}
+function next(){mi++;if(mi<macros.length)startMacro();else{minis=[];$('minis').innerHTML='<div class="cap">Todos os blocos foram resolvidos.</div>';playing=false;$('play').textContent='▶ Play';renderTop()}}
+function readInputs(){return [...$('inp').rows].map(r=>[...r.querySelectorAll('input')].map(e=>parseFloat(e.value)||0))}
+function buildInputs(F){const T=$('inp');T.innerHTML='';F.forEach((r,i)=>{const tr=document.createElement('tr');if(i%K===0&&i)tr.className='bt';
+ r.forEach((v,j)=>{const td=document.createElement('td');td.className=j===N*K?'sep':j%K===0&&j?'bs':'';const e=document.createElement('input');e.value=v;e.onchange=reset;td.appendChild(e);tr.appendChild(td)});T.appendChild(tr)})}
+function rng(a){return()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+function randomF(r){const Nk=N*K;for(let i=0;i<300;i++){const F=Array.from({length:Nk},()=>Array.from({length:Nk+1},()=>Math.floor(r()*7)-3));if(buildMacros(F))return F}return null}
+function reset(){playing=false;$('play').textContent='▶ Play';N=Math.min(3,Math.max(2,+$('n').value||3));
+ F0=readInputs();macros=buildMacros(F0);ok=!!macros;
+ if(!ok){$('st').textContent='Algum bloco pivô é singular. Clique em "Aleatória".';$('minis').innerHTML='';minis=[];return}
+ BL=[];for(let i=0;i<N;i++)for(let j=0;j<=N;j++)BL.push({i,j});ph='build';bi=0;bt=0;startBuild()}
+function loadRandom(r){N=Math.min(3,Math.max(2,+$('n').value||3));$('n').value=N;buildInputs(randomF(r));reset()}
+$('play').onclick=()=>{if(!ok)return;if(mi>=macros.length)reset();playing=!playing;$('play').textContent=playing?'⏸ Pausar':'▶ Play'};
+$('stp').onclick=()=>{if(!ok)return;if(ph==='build'){advanceBuild();return}if(mi>=macros.length)return;playing=false;$('play').textContent='▶ Play';minis.forEach(s=>{while(!done(s))fin(s)});next()};
+$('rst').onclick=reset;$('skip').onclick=()=>{if(ok&&ph==='build')toSolve()};$('rnd').onclick=()=>loadRandom(Math.random);$('n').onchange=()=>loadRandom(rng(7));
+// ---------- fase 0: construção do zero
+let ph='build',bi=0,bt=0,BL=[];
+function startBuild(){const b=BL[bi],host=$('minis');host.innerHTML='';bt=0;
+ const vec=b.j===N,V=vec?[0,1,2].map(a=>[F0[b.i*K+a][N*K]]):blk(F0,b.i,b.j);
+ const s=mk(vec?[[0,0,0],[0,0,0],[0,0,0]]:V,[0,0,0],vec?`Construindo b${sub[b.i]}: um vetor`:`Construindo A${sub[b.i]}${sub[b.j]}: cada linha é a normal de um plano`,host);
+ s.u=[0,0,0];s.show=V;s.steps=[];s.idx=0;s.sol=null;s.msg=vec?'a seta é o vetor do lado direito':'3 linhas → 3 planos pela origem';
+ if(vec){s.vec=V.map(r=>r[0]);s.R=Math.max(3,Math.ceil(Math.max(...s.vec.map(Math.abs))*1.3))}else s.R=4;
+ minis=[s];
+ $('st').innerHTML=`<b>Fase 0 · construção (${bi+1}/${BL.length})</b><br>${vec?`O vetor b${sub[b.i]} nasce como uma seta e depois ocupa a última coluna.`:`O bloco A${sub[b.i]}${sub[b.j]} entra linha a linha: cada linha nasce como um plano.`}<br><span style="color:var(--mut)">A matriz superior é montada bloco a bloco, enquanto a geometria de cada bloco é construída do zero. Depois começa a resolução.</span>`}
+function advanceBuild(){bi++;bt=0;if(bi<BL.length)startBuild();else toSolve()}
+function toSolve(){ph='solve';mi=0;startMacro()}
+function renderBuild(){const Nk=N*K,s=minis[0];let h='';
+ for(let i=0;i<Nk;i++){const r=Math.floor(i/K),a=i%K;h+=`<tr class="${a===0&&i?'bt':''}">`;
+  for(let j=0;j<=Nk;j++){const jb=j===Nk?N:Math.floor(j/K),o=r*(N+1)+jb,cur=o===bi,vis=o<bi||(cur&&s&&s.u[s.vec?0:a]>=1);
+   h+=`<td class="${j===Nk?'sep':j%K===0&&j?'bs':''}${cur?' hl':''}" style="${vis?'':'color:var(--mut)'}">${vis?fmt(F0[i][j]):'·'}</td>`}h+='</tr>'}
+ $('mx').innerHTML=h}
+function loop(ts){const dt=Math.min(ts-last,60),sp=+$('sp').value;last=ts;
+ if(ph==='build'&&ok&&minis[0]){const s=minis[0];if(!dr)yaw+=.004;
+  if(playing){bt+=dt*sp/1800;const e=x=>{x=Math.max(0,Math.min(1,x));return x*x*(3-2*x)};s.u=s.vec?[e(bt/.6),0,0]:[0,1,2].map(r=>e((bt-.08-.26*r)/.26));if(bt>1.3)advanceBuild()}
+  renderBuild()}
+ else if(playing&&ok&&mi<macros.length){if(minis.every(done)){hold+=dt*sp;if(hold>700)next()}else minis.forEach(s=>{if(!done(s)){s.t+=dt*sp/1000;if(s.t>=1)fin(s)}})}
+ minis.forEach(drawMini);requestAnimationFrame(loop)}
+let dr=null;const host=$('minis');host.onpointerdown=e=>dr=[e.clientX,e.clientY];
+window.onpointerup=()=>dr=null;
+window.onpointermove=e=>{if(!dr)return;yaw+=(e.clientX-dr[0])*.01;pit=Math.max(-1.5,Math.min(1.5,pit+(e.clientY-dr[1])*.01));dr=[e.clientX,e.clientY]};
+loadRandom(rng(7));requestAnimationFrame(loop);
+</script></body></html>

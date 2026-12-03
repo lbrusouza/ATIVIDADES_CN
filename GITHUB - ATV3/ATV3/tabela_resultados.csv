@@ -1,0 +1,13 @@
+﻿Função,Método,Valores iniciais,Raiz aproximada,|f(x)| final,Iterações,Resultado
+x² - 2,Newton,x0 = 1.5,1.4142135623730951,4.440892098500626e-16,4,convergiu: passo e resíduo < tol
+x² - 2,Secantes,"x0 = 1, x1 = 2",1.4142135623730951,4.440892098500626e-16,8,convergiu: passo e resíduo < tol
+x² - 2,Bisseção,"[a, b] = [1, 2]",1.4142135605216026,5.236811428943611e-09,27,convergiu: erro máximo e resíduo < tol
+x³ - x - 2,Newton,x0 = 1.5,1.5213797068045676,0.0,4,convergiu: passo e resíduo < tol
+x³ - x - 2,Secantes,"x0 = 1, x1 = 2",1.5213797068045676,0.0,9,convergiu: passo e resíduo < tol
+x³ - x - 2,Bisseção,"[a, b] = [1, 2]",1.521379705518484,7.644208377399764e-09,28,convergiu: erro máximo e resíduo < tol
+e^(-x) - x,Newton,x0 = 0.5,0.567143290409784,1.1102230246251563e-16,4,convergiu: passo e resíduo < tol
+e^(-x) - x,Secantes,"x0 = 0, x1 = 1",0.5671432904097838,0.0,7,convergiu: passo e resíduo < tol
+e^(-x) - x,Bisseção,"[a, b] = [0, 1]",0.5671432875096798,4.544878695611487e-09,28,convergiu: erro máximo e resíduo < tol
+x³ - 2x + 2,Newton,x0 = -2,-1.7692923542386314,0.0,5,convergiu: passo e resíduo < tol
+x³ - 2x + 2,Secantes,"x0 = -2, x1 = -1",-1.7692923542386314,0.0,9,convergiu: passo e resíduo < tol
+x³ - 2x + 2,Bisseção,"[a, b] = [-2, -1]",-1.7692923536524177,4.332814995677836e-09,30,convergiu: erro máximo e resíduo < tol

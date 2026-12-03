@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Eliminação de Gauss – visão geométrica</title>
+<style>
+:root{--bg:#f7f7f5;--fg:#1d1d1f;--card:#fff;--mut:#6b6b70;--bd:#d9d9d4;--ac:#2e5bff;
+box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#16171a;--fg:#ececee;--card:#202227;--mut:#9a9aa3;--bd:#3a3c44;--ac:#7c97ff}}
+:root[data-theme="dark"]{--bg:#16171a;--fg:#ececee;--card:#202227;--mut:#9a9aa3;--bd:#3a3c44;--ac:#7c97ff}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif;padding:14px}
+h1{font-size:18px;margin:0 0 10px}
+.bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:12px}
+button{background:var(--card);color:var(--fg);border:1px solid var(--bd);border-radius:8px;padding:7px 13px;font:inherit;cursor:pointer}
+button.p{background:var(--ac);color:#fff;border-color:var(--ac)}
+input[type=number],.m input{background:var(--card);color:var(--fg);border:1px solid var(--bd);border-radius:6px;padding:5px;font:inherit}
+.bar input[type=number]{width:56px}
+.grid{display:grid;grid-template-columns:1.2fr 1fr;gap:14px}
+@media(max-width:800px){.grid{grid-template-columns:1fr}}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:10px;min-width:0}
+canvas{width:100%;height:420px;display:block;touch-action:none;cursor:grab}
+.cap{color:var(--mut);font-size:12.5px;margin-top:4px}
+.mw{overflow-x:auto}
+table{border-collapse:collapse;margin:6px auto}
+td{padding:2px 4px;text-align:center;font-variant-numeric:tabular-nums;min-width:52px;font-size:16px}
+td.sep{border-left:2px solid var(--fg)}
+tr.piv td{background:color-mix(in srgb,var(--ac) 14%,transparent)}
+tr.tgt td{background:color-mix(in srgb,#f2a541 26%,transparent)}
+td.c{width:6px;min-width:6px;padding:0}
+.m input{width:52px;text-align:center}
+#st{min-height:90px;margin-top:8px}
+.ok{font-weight:600}
+</style></head><body>
+<h1>Eliminação de Gauss: álgebra e geometria lado a lado</h1>
+<div class="bar">
+ <label>Tamanho n <input type="number" id="n" min="2" max="6" value="3"></label>
+ <button id="gen">Aplicar</button><button id="rnd">Aleatória</button>
+ <button class="p" id="play">▶ Play</button><button id="stp">Passo ▸</button><button id="rst">Reiniciar</button>
+ <label>Velocidade <input type="range" id="sp" min="0.3" max="3" step="0.1" value="1"></label>
+</div>
+<div class="grid">
+ <div class="card"><canvas id="cv"></canvas>
+ <div class="cap" id="cap">Arraste para girar (3D). Cada equação é um plano (n=3) ou reta (n=2); o ponto é a solução, que não muda.</div></div>
+ <div class="card"><div class="mw"><table class="m" id="inp"></table></div><hr style="border:0;border-top:1px solid var(--bd)">
+ <div class="mw"><table id="mx"></table></div><div id="st"></div></div>
+</div>
+<script>
+const COL=['#e4572e','#2e86ab','#3bb273','#b56ae0','#f2a541','#17bebb'];
+const $=id=>document.getElementById(id);
+let n=3,base,work,steps,idx,t,playing=false,last=0,yaw=0.8,pit=0.5,R=6,sol=null;
+const EX=[[2,1,-1,8],[-3,-1,2,-11],[-2,1,2,-3]];
+const clone=M=>M.map(r=>r.slice());
+const z=v=>Math.abs(v)<1e-9?0:v;
+const fmt=v=>{v=z(v);return String(+v.toFixed(3))};
+function solve(M){M=clone(M);const k=M.length;
+ for(let c=0;c<k;c++){let p=c;for(let r=c+1;r<k;r++)if(Math.abs(M[r][c])>Math.abs(M[p][c]))p=r;
+  if(Math.abs(M[p][c])<1e-9)return null;[M[c],M[p]]=[M[p],M[c]];
+  for(let r=0;r<k;r++)if(r!==c){const m=M[r][c]/M[c][c];for(let j=c;j<=k;j++)M[r][j]-=m*M[c][j]}}
+ return M.map((r,i)=>r[k]/r[i])}
+function buildInputs(M){const T=$('inp');T.innerHTML='';
+ M.forEach((r,i)=>{const tr=document.createElement('tr');
+  r.forEach((v,j)=>{const td=document.createElement('td');if(j===n)td.className='sep';
+   const e=document.createElement('input');e.value=v;e.oninput=reset;td.appendChild(e);tr.appendChild(td)});T.appendChild(tr)})}
+function readInputs(){return [...$('inp').rows].map(r=>[...r.querySelectorAll('input')].map(e=>parseFloat(e.value)||0))}
+function randomM(){let M;do{M=Array.from({length:n},()=>Array.from({length:n+1},()=>Math.floor(Math.random()*7)-3))}while(!solve(M.map(r=>r.slice(0,n).concat(r[n]))));return M}
+function plan(M0){const M=clone(M0),S=[];
+ for(let k=0;k<n;k++){
+  if(Math.abs(M[k][k])<1e-9){let r=-1;for(let i=k+1;i<n;i++)if(Math.abs(M[i][k])>1e-9){r=i;break}
+   if(r<0)continue;S.push({ty:'sw',a:k,b:r});[M[k],M[r]]=[M[r],M[k]]}
+  for(let i=k+1;i<n;i++){if(Math.abs(M[i][k])<1e-12)continue;const m=M[i][k]/M[k][k];
+   S.push({ty:'el',i,k,m});for(let j=0;j<=n;j++)M[i][j]-=m*M[k][j]}}
+ S.forwardEnd=S.length;
+ for(let k=n-1;k>=0;k--){if(Math.abs(M[k][k])<1e-9)continue;
+  const f=M[k][k];if(Math.abs(f-1)>1e-12){S.push({ty:'sc',k,f,bk:1});for(let j=0;j<=n;j++)M[k][j]/=f}
+  for(let i=k-1;i>=0;i--){if(Math.abs(M[i][k])<1e-12)continue;const m=M[i][k];S.push({ty:'el',i,k,m,bk:1});for(let j=0;j<=n;j++)M[i][j]-=m*M[k][j]}}
+ return S}
+function reset(){playing=false;$('play').textContent='▶ Play';n=+$('n').value;
+ base=readInputs();work=clone(base);steps=plan(base);idx=0;t=0;
+ sol=solve(base);R=sol?Math.max(4,Math.ceil(Math.max(...sol.map(Math.abs))*1.4)):6;
+ $('cap').textContent=n>3?'Só dá para desenhar n = 2 (retas) ou n = 3 (planos); a matriz continua animando.':'Arraste para girar (3D). Cada equação é um plano (n=3) ou reta (n=2); o ponto é a solução, que não muda.';
+ if(!sol)$('cap').textContent+=' Sistema singular: sem solução única.';
+ draw()}
+function current(){const D=clone(work),s=steps[idx];if(!s)return D;
+ const e=t*t*(3-2*t);
+ if(s.ty==='el')for(let j=0;j<=n;j++)D[s.i][j]=work[s.i][j]-e*s.m*work[s.k][j];
+ else if(s.ty==='sc')for(let j=0;j<=n;j++)D[s.k][j]=work[s.k][j]*(1+e*(1/s.f-1));
+ else for(let j=0;j<=n;j++){D[s.a][j]=work[s.a][j]+e*(work[s.b][j]-work[s.a][j]);D[s.b][j]=work[s.b][j]+e*(work[s.a][j]-work[s.b][j])}
+ return D}
+function finish(){const s=steps[idx];if(!s)return;
+ if(s.ty==='el')for(let j=0;j<=n;j++)work[s.i][j]-=s.m*work[s.k][j];else if(s.ty==='sc')for(let j=0;j<=n;j++)work[s.k][j]/=s.f;else[work[s.a],work[s.b]]=[work[s.b],work[s.a]];
+ idx++;t=0}
+function renderM(D){const s=steps[idx];let h='';
+ D.forEach((r,i)=>{const cls=s&&((s.ty==='el'&&i===s.k)||(s.ty==='sc'&&i===s.k)||(s.ty==='sw'&&i===s.a))?'piv':s&&((s.ty==='el'&&i===s.i)||(s.ty==='sw'&&i===s.b))?'tgt':'';
+  h+=`<tr class="${cls}"><td class="c" style="background:${COL[i%6]}"></td>`+r.map((v,j)=>`<td class="${j===n?'sep':''}">${fmt(v)}</td>`).join('')+'</tr>'});
+ $('mx').innerHTML=h;
+ const fw=steps.forwardEnd,known=[];
+ if(idx>=fw)work.forEach((r,k)=>{if(Math.abs(r[k])>1e-9&&r.every((v,j)=>j===k||j===n||Math.abs(v)<1e-9))known.push('x'+(k+1)+' = '+fmt(r[n]/r[k]))});
+ const done=idx>=steps.length,ph=done?'Sistema resolvido':idx<fw?'Fase 1 · eliminação (escalonamento)':'Fase 2 · substituição retroativa';
+ let m=`<b>${ph}</b><br>`;
+ if(done)m+=sol?`<span class="ok">x = (${sol.map(fmt).join(', ')})</span><br><span style="color:var(--mut)">Cada plano ficou perpendicular a um eixo e todos se cruzam no ponto da solução.</span>`:'Sistema singular: sem solução única.';
+ else if(s.ty==='el'&&!s.bk)m+=`Passo ${idx+1}/${steps.length}: L${s.i+1} ← L${s.i+1} − (${fmt(s.m)})·L${s.k+1}<br><span style="color:var(--mut)">O ${n===3?'plano':'objeto'} ${s.i+1} gira em torno da interseção e zera o coeficiente da coluna ${s.k+1}.</span>`;
+ else if(s.ty==='el')m+=`Passo ${idx+1}/${steps.length}: L${s.i+1} ← L${s.i+1} − (${fmt(s.m)})·L${s.k+1}<br><span style="color:var(--mut)">Substitui x${s.k+1} (já conhecido) na equação ${s.i+1}: o plano gira até ficar sem a coluna ${s.k+1}.</span>`;
+ else if(s.ty==='sc')m+=`Passo ${idx+1}/${steps.length}: L${s.k+1} ← L${s.k+1} ÷ (${fmt(s.f)})<br><span style="color:var(--mut)">Isola x${s.k+1}. Só reescala a equação: o plano não se move.</span>`;
+ else m+=`Passo ${idx+1}/${steps.length}: troca L${s.a+1} ↔ L${s.b+1} (pivô nulo)`;
+ if(known.length&&!done)m+=`<br><span class="ok">Já determinado: ${known.join(' · ')}</span>`;
+ $('st').innerHTML=m}
+// --- desenho
+const cv=$('cv'),cx=cv.getContext('2d');
+function css(v){return getComputedStyle(document.documentElement).getPropertyValue(v).trim()}
+function size(){const d=devicePixelRatio||1;cv.width=cv.clientWidth*d;cv.height=cv.clientHeight*d;cx.setTransform(d,0,0,d,0,0)}
+function P(p,W,H){const cy=Math.cos(yaw),sy=Math.sin(yaw),cp=Math.cos(pit),sp=Math.sin(pit),s=Math.min(W,H)/(2.7*R);
+ const x1=p[0]*cy-p[1]*sy,y1=p[0]*sy+p[1]*cy;return[W/2+x1*s,H/2-(p[2]*cp-y1*sp)*s,y1*cp+p[2]*sp]}
+function poly(a,b,c,d){const nv=[a,b,c],pts=[];
+ for(let j=0;j<3;j++){if(Math.abs(nv[j])<1e-9)continue;const o=[0,1,2].filter(q=>q!==j);
+  for(const u of[-R,R])for(const v of[-R,R]){const p=[0,0,0];p[o[0]]=u;p[o[1]]=v;p[j]=(d-nv[o[0]]*u-nv[o[1]]*v)/nv[j];if(Math.abs(p[j])<=R+1e-9)pts.push(p)}}
+ if(pts.length<3)return[];const g=[0,1,2].map(i=>pts.reduce((s,p)=>s+p[i],0)/pts.length);
+ const nn=Math.hypot(a,b,c),N=[a/nn,b/nn,c/nn];let u=Math.abs(N[0])<.9?[1,0,0]:[0,1,0];
+ const dt=u[0]*N[0]+u[1]*N[1]+u[2]*N[2];u=u.map((x,i)=>x-dt*N[i]);const un=Math.hypot(...u);u=u.map(x=>x/un);
+ const v=[N[1]*u[2]-N[2]*u[1],N[2]*u[0]-N[0]*u[2],N[0]*u[1]-N[1]*u[0]];
+ return pts.map(p=>{const q=p.map((x,i)=>x-g[i]);return[Math.atan2(q[0]*v[0]+q[1]*v[1]+q[2]*v[2],q[0]*u[0]+q[1]*u[1]+q[2]*u[2]),p]}).sort((x,y)=>x[0]-y[0]).map(x=>x[1])}
+function draw(){size();const W=cv.clientWidth,H=cv.clientHeight,D=current();renderM(D);
+ cx.clearRect(0,0,W,H);cx.lineWidth=1;const mut=css('--mut'),bd=css('--bd');
+ if(n===2){const s=Math.min(W,H)/(2.6*R),X=x=>W/2+x*s,Y=y=>H/2-y*s;
+  cx.strokeStyle=bd;for(let k=-R;k<=R;k++){cx.beginPath();cx.moveTo(X(k),0);cx.lineTo(X(k),H);cx.moveTo(0,Y(k));cx.lineTo(W,Y(k));cx.stroke()}
+  cx.strokeStyle=mut;cx.beginPath();cx.moveTo(0,Y(0));cx.lineTo(W,Y(0));cx.moveTo(X(0),0);cx.lineTo(X(0),H);cx.stroke();
+  D.forEach((r,i)=>{const[a,b,c]=r;if(Math.abs(a)<1e-9&&Math.abs(b)<1e-9)return;cx.strokeStyle=COL[i];cx.lineWidth=3;cx.beginPath();
+   if(Math.abs(b)>=Math.abs(a)){cx.moveTo(X(-50),Y((c+50*a)/b));cx.lineTo(X(50),Y((c-50*a)/b))}else{cx.moveTo(X((c+50*b)/a),Y(-50));cx.lineTo(X((c-50*b)/a),Y(50))}cx.stroke()});
+  if(sol){cx.fillStyle=css('--fg');cx.beginPath();cx.arc(X(sol[0]),Y(sol[1]),6,0,7);cx.fill()}
+ }else if(n===3){
+  const E=[[-R,-R,-R],[R,-R,-R],[R,R,-R],[-R,R,-R],[-R,-R,R],[R,-R,R],[R,R,R],[-R,R,R]];
+  cx.strokeStyle=bd;[[0,1],[1,2],[2,3],[3,0],[4,5],[5,6],[6,7],[7,4],[0,4],[1,5],[2,6],[3,7]].forEach(([i,j])=>{const a=P(E[i],W,H),b=P(E[j],W,H);cx.beginPath();cx.moveTo(a[0],a[1]);cx.lineTo(b[0],b[1]);cx.stroke()});
+  [[[R,0,0],'x'],[[0,R,0],'y'],[[0,0,R],'z']].forEach(([e,l])=>{const o=P([0,0,0],W,H),q=P(e,W,H);cx.strokeStyle=mut;cx.beginPath();cx.moveTo(o[0],o[1]);cx.lineTo(q[0],q[1]);cx.stroke();cx.fillStyle=mut;cx.fillText(l,q[0]+4,q[1])});
+  const L=D.map((r,i)=>({i,p:poly(r[0],r[1],r[2],r[3])})).filter(o=>o.p.length>2);
+  L.forEach(o=>{o.d=o.p.reduce((s,p)=>s+P(p,W,H)[2],0)/o.p.length});L.sort((a,b)=>b.d-a.d);
+  L.forEach(o=>{const q=o.p.map(p=>P(p,W,H));cx.beginPath();q.forEach((p,k)=>k?cx.lineTo(p[0],p[1]):cx.moveTo(p[0],p[1]));cx.closePath();
+   cx.globalAlpha=.32;cx.fillStyle=COL[o.i];cx.fill();cx.globalAlpha=1;cx.strokeStyle=COL[o.i];cx.lineWidth=2;cx.stroke()});
+  if(sol){const q=P(sol,W,H);cx.fillStyle=css('--fg');cx.beginPath();cx.arc(q[0],q[1],6,0,7);cx.fill()}
+ }else{cx.fillStyle=mut;cx.font='15px system-ui';cx.textAlign='center';cx.fillText('Geometria visível apenas para n = 2 ou 3',W/2,H/2)}}
+function loop(ts){const dt=Math.min(ts-last,60);last=ts;
+ if(playing){if(idx>=steps.length){playing=false;$('play').textContent='▶ Play'}else{t+=dt/(1500/$('sp').value);if(t>=1)finish()}}
+ draw();requestAnimationFrame(loop)}
+$('play').onclick=()=>{if(idx>=steps.length)reset();playing=!playing;$('play').textContent=playing?'⏸ Pausar':'▶ Play'};
+$('stp').onclick=()=>{playing=false;$('play').textContent='▶ Play';if(steps[idx]){t=0;finish()}};
+$('rst').onclick=reset;
+$('gen').onclick=()=>{n=Math.min(6,Math.max(2,+$('n').value||3));$('n').value=n;buildInputs(n===3?EX:randomM());reset()};
+$('rnd').onclick=()=>{n=Math.min(6,Math.max(2,+$('n').value||3));$('n').value=n;buildInputs(randomM());reset()};
+let dr=null;cv.onpointerdown=e=>{dr=[e.clientX,e.clientY];cv.setPointerCapture(e.pointerId)};
+cv.onpointerup=()=>dr=null;
+cv.onpointermove=e=>{if(!dr)return;yaw+=(e.clientX-dr[0])*.01;pit=Math.max(-1.5,Math.min(1.5,pit+(e.clientY-dr[1])*.01));dr=[e.clientX,e.clientY]};
+buildInputs(EX);reset();requestAnimationFrame(loop);
+</script></body></html>
